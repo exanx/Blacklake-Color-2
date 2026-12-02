@@ -26,13 +26,21 @@ const WING_WARPS: Array<{ id: FloorWingWarpId; label: string }> = [
   { id: 'autopsy', label: 'Autopsy' },
   { id: 'cold_storage', label: 'Cold Stor' },
   { id: 'basement', label: 'Basement' },
+  { id: 'second_floor', label: '2F Admin' },
+  { id: 'second_floor_psych', label: '2F Psych' },
+  { id: 'second_floor_wards', label: '2F Wards' },
 ];
 
 const WING_DIRECTORY = [
   {
     name: 'Entrance, Reception & 1970s Elevator',
     sector: 'South Center',
-    detail: 'Waiting hall leading to glass-protected Reception (OPD Key on counter) and the west-facing 1970s walnut-and-brass patient elevator.',
+    detail: 'Waiting hall leading to glass-protected Reception (OPD Key on counter) and the west-facing 1970s walnut-and-brass patient elevator up to Floor 2X.',
+  },
+  {
+    name: 'Floor 2X — Mental Wards, Psychiatry & Admin',
+    sector: 'Second Floor (Elevator)',
+    detail: 'Central Administrative Hub & Director’s Suite, East Psychiatry & EEG Observation Suite, and West Mental Wards 2A/2B with padded seclusion cells.',
   },
   {
     name: 'Doctor Consultation Rooms 1–4',

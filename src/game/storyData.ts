@@ -53,6 +53,11 @@ export const ZONE_METADATA: Record<
     subtitle: 'Ground Level · Reception, Doctor Suite, 8-Room Patient Wing & Service Spine',
     tapeMarker: 'S-BETA // FLOOR 1X',
   },
+  second_floor: {
+    title: 'St. Luke’s Hospital — Second Floor (Plan 2X)',
+    subtitle: 'Upper Psychiatric Level · Admin Hub, Psychiatrist Suite & Mental Wards 2A–2B',
+    tapeMarker: 'S-BETA // FLOOR 2X',
+  },
   ward_01: {
     title: 'St. Luke’s Hospital — Ward 01 Male',
     subtitle: 'South-West Wing · 8-Bed Patient Bay & Ward 1 Bathrooms',
@@ -90,6 +95,11 @@ export const CHAPTER_CARDS: Record<ZoneId, ChapterCardData> = {
     number: 'Floor 1X',
     title: 'St. Luke’s Hospital',
     subtitle: 'Abandoned Ground Level · Mains Power Out',
+  },
+  second_floor: {
+    number: 'Floor 2X',
+    title: 'Psychiatric & Admin Level',
+    subtitle: 'Mental Wards 2A–2B, Psychiatry Suite & Director’s Offices',
   },
   ward_01: {
     number: 'Ward 01',
@@ -133,9 +143,9 @@ export const NOTES: NoteRecord[] = [
     zone: 'first_floor',
     body: [
       'Mains grid failed across every wing at 02:14. The reinforced glass barrier around Reception was fractured during evacuation; staff slipped out through the side gate leaving the OPD Room brass key behind the counter.',
-      'An auxiliary Diesel Backup Generator sits inside the East Power & Utility Plant past Nurses’ Station alongside the high-voltage switchgear, transformer, and basement stairwell door. Even when cranked, half the ceiling ballasts are dead and unstable circuits drop without warning.',
+      'An auxiliary Diesel Backup Generator sits inside the East Power & Utility Plant past Nurses’ Station alongside the high-voltage switchgear, transformer, and basement stairwell door. The 2F Elevator Override Key was also locked away on the utility workbench.',
     ],
-    clueHighlight: 'OPD Key behind Reception Glass | Diesel Generator in East Power & Utility Plant',
+    clueHighlight: 'OPD Key behind Reception Glass | Diesel Generator & 2F Elevator Key in East Power & Utility Plant',
   },
   {
     id: 'note_opd',
@@ -266,6 +276,71 @@ export const NOTES: NoteRecord[] = [
       'Even after the 02:14 outage, both riveted coal-to-oil conversion boilers kept residual pressure while the incinerator damper was jammed shut. Spare NiCd cells for night crews remain stocked on the maintenance workbench.',
     ],
     clueHighlight: 'Basement Loop: Main Pipe Spine -> Boiler & Incinerator Plant / Sump Tunnels / Laundry / Storage',
+  },
+  {
+    id: 'note_2f_lobby',
+    code: 'LOG-12',
+    title: '2F Reception — Shaft Lockout Order',
+    author: 'Floor 2X Control Desk · St. Luke’s Hospital',
+    date: '02:14 Lockout',
+    zone: 'second_floor',
+    body: [
+      'Hoist brakes were engaged from the ground-floor switchgear at 02:14 when Ward 2B failed to answer roll call. Boarded exterior shutters seal the upper lobby against outside visibility.',
+      'Check the Central Admin Records Archive and Typist Pool north of the rotunda for transfer manifests and executive office access.',
+    ],
+    clueHighlight: 'Search Central Records Archive -> East Psychiatry Suite -> Director’s Executive Office',
+  },
+  {
+    id: 'note_2f_records',
+    code: 'LOG-13',
+    title: 'Records & Billing Archive — Transfer Ledger',
+    author: 'Administrative Clerk · St. Luke’s Hospital',
+    date: 'Restricted Ledger',
+    zone: 'second_floor',
+    body: [
+      'Twelve behavioral charts marked "TRANSFERRED — WARD 2B / SOLITARY 5" were pulled off the ground-floor ledger earlier this week. Chief Psychiatrist Dr. Mercer confiscated the Director’s Office Key before sealing the East Suite.',
+      'Follow the east corridor past Psychiatry Reception into Dr. Mercer’s consultation office and the EEG Observation Bay.',
+    ],
+    clueHighlight: 'Director’s Office Key -> Inside Dr. Mercer’s Office (East Psychiatry Suite)',
+  },
+  {
+    id: 'note_2f_psychiatry',
+    code: 'LOG-14',
+    title: 'Dr. Mercer’s Tape Log — Patient 204 & EEG Spike',
+    author: 'Dr. A. Mercer · Chief Psychiatrist',
+    date: 'Clinical Tape 204',
+    zone: 'second_floor',
+    body: [
+      'Patient 204’s nocturnal EEG delta bursts synchronized across all three observation bays precisely as the mains voltage collapsed. Every subject in Ward 2B reported footsteps stopping behind the smoked one-way glass.',
+      'I have locked the Director’s mahogany suite; take the brass key on my desk if administration refuses to shut down Ward 2B.',
+    ],
+    clueHighlight: 'Director’s Office Key collected -> Unlock Director’s Executive Suite (North-Central)',
+  },
+  {
+    id: 'note_2f_ward2b',
+    code: 'LOG-15',
+    title: 'Ward 2B Seclusion Desk — Night Restraint Log',
+    author: 'Psychiatric Night Nurse · St. Luke’s Hospital',
+    date: 'Ward 2B Log',
+    zone: 'second_floor',
+    body: [
+      'All four padded seclusion cells (2B-1 through 2B-4) were checked at 01:55, yet something keeps tapping from the inside of Cell 2B-2 even with the steel hatch bolted.',
+      'Hydrotherapy tubs at the far west end began overflowing with rust-dark water ten minutes before the elevator shaft locked.',
+    ],
+    clueHighlight: 'Mental Wards 2A–2B & Hydrotherapy Alcove (West Wing)',
+  },
+  {
+    id: 'note_2f_director',
+    code: 'LOG-16',
+    title: 'Director’s Executive Suite — 02:14 Containment Memo',
+    author: 'Hospital Director · St. Luke’s Hospital',
+    date: 'Sealed Dossier',
+    zone: 'second_floor',
+    body: [
+      'If this dossier is read after evacuation, understand that Floor 2X was never meant to remain connected to public wards. Sub-level steam lines, Prisoner Solitary 5, and Ward 2B share one vertical shaft.',
+      'Seal the elevator panel behind you on your way down to Floor 1X and vacate via the South Entrance.',
+    ],
+    clueHighlight: 'Return to the 1970s Patient Elevator Cab to descend back to Floor 1X',
   },
 ];
 

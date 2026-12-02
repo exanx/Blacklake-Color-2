@@ -8,10 +8,13 @@ import {
   createDiagnosticChartTexture,
   createDoctorDiplomaTexture,
   createEcgMonitorTexture,
+  createEegTraceTexture,
+  createFloor2DirectoryTexture,
   createHospitalDirectoryTexture,
   createNightVisionWallMark,
   createNoticeFlyerTexture,
   createRoomPlaqueTexture,
+  createRorschachChartTexture,
   createSignPlateTexture,
   createSnellenChartTexture,
   createSwitchgearPanelTexture,
@@ -182,11 +185,35 @@ export function buildZoneWorld(
       metalness: 0.02,
     })
   );
+  const matTealPeelWall = track(
+    new THREE.MeshStandardMaterial({
+      map: textures.tealPeelWall,
+      bumpMap: textures.sageWallBump,
+      bumpScale: 0.022,
+      roughness: 0.88,
+      metalness: 0.02,
+    })
+  );
+  const matPaddedWall = track(
+    new THREE.MeshStandardMaterial({
+      map: textures.paddedCellWall,
+      roughness: 0.9,
+      metalness: 0.01,
+    })
+  );
   const matTileWall = track(
     new THREE.MeshStandardMaterial({ map: textures.hydroTile, roughness: 0.36, metalness: 0.08 })
   );
   const matLinoleum = track(
     new THREE.MeshStandardMaterial({ map: textures.linoleumFloor, roughness: 0.48, metalness: 0.05 })
+  );
+  const matFloor2Linoleum = track(
+    new THREE.MeshStandardMaterial({
+      map: textures.linoleumFloor,
+      color: 0xaab4ad,
+      roughness: 0.54,
+      metalness: 0.05,
+    })
   );
   const matTerrazzo = track(
     new THREE.MeshStandardMaterial({
@@ -196,6 +223,17 @@ export function buildZoneWorld(
       bumpMap: textures.terrazzoBump,
       bumpScale: 0.012,
       metalness: 0.05,
+    })
+  );
+  const matFloor2Terrazzo = track(
+    new THREE.MeshStandardMaterial({
+      map: textures.terrazzoFloor,
+      color: 0x9aa49e,
+      roughness: 0.78,
+      roughnessMap: textures.terrazzoRoughness,
+      bumpMap: textures.terrazzoBump,
+      bumpScale: 0.014,
+      metalness: 0.04,
     })
   );
   const matConcrete = track(
@@ -414,9 +452,13 @@ export function buildZoneWorld(
   const worldUvScale = new Map<THREE.Material, [number, number]>([
     [matPlaster, [3.4, 3.6]],
     [matSageWall, [3.6, 3.6]],
+    [matTealPeelWall, [3.6, 3.6]],
+    [matPaddedWall, [2.4, 2.4]],
     [matTileWall, [2.2, 2.2]],
     [matLinoleum, [2.4, 2.4]],
+    [matFloor2Linoleum, [2.4, 2.4]],
     [matTerrazzo, [2.6, 2.6]],
+    [matFloor2Terrazzo, [2.6, 2.6]],
     [matConcrete, [2.8, 2.8]],
     [matPrisonWall, [2.6, 2.6]],
     [matPrisonFloor, [2.8, 2.8]],
@@ -1090,6 +1132,7 @@ export function buildZoneWorld(
       item_autopsy_key: ['Unlock with Autopsy Wing Passkey', 'Locked — Passkey in Medicine Storage Room 01'],
       item_mortuary_key: ['Unlock with Mortuary 01 Key', 'Locked — Key in Room Z (Autopsy Wing)'],
       item_cold_key: ['Unlock with Cold Storage Key', 'Locked — Key in Mortuary 01'],
+      item_2f_director_key: ['Unlock with Director’s Suite Brass Key', 'Locked — Key in Dr. Mercer’s Office (2F East)'],
     };
 
     const req = options?.requiredItem;
@@ -2478,8 +2521,8 @@ export function buildZoneWorld(
   let spawnPos = new THREE.Vector3(2.8, 1.65, 10.8);
   let spawnYaw = 0;
   const defaultSurface: FloorSurface = 'tile';
-  const fogDensity = zoneId === 'mortuary' ? 0.026 : 0.024;
-  const ambientIntensity = 0.014;
+  const fogDensity = zoneId === 'second_floor' ? 0.036 : zoneId === 'mortuary' ? 0.026 : 0.024;
+  const ambientIntensity = zoneId === 'second_floor' ? 0.005 : 0.014;
 
   const isSetActive = (cid: string) =>
     Boolean((state.generatorOn || state.directorsPass) && state.activeLightSwitches?.has(cid));
@@ -2921,6 +2964,11 @@ export function buildZoneWorld(
     }
     root.add(cabRailEast, cabRailSouth, cabPanelCtrl);
 
+    const elevPanelSub = state.directorsPass || (state.generatorOn && state.inventoryItems.has('item_elevator_key'))
+      ? 'Engage Lift to Floor 2X (Mental Wards & Admin)'
+      : !state.generatorOn
+        ? 'Requires Backup Generator Power (East Utility Plant)'
+        : 'Requires 2F Elevator Override Key (Utility Plant Bench)';
     registerInteractable(
       'elevator_floor_panel',
       'elevator_panel',
@@ -2928,7 +2976,7 @@ export function buildZoneWorld(
       cabPanelCtrl,
       new THREE.Vector3(6.58, 1.26, 7.39),
       [0.44, 0.68, 0.4],
-      'Inspect 1974 Lift Controls',
+      elevPanelSub,
       'elevator_floor_panel'
     );
     addStainDecal(7.45, 0.033, 8.35, 1.05, 0.88, 0.28, 'rust');
@@ -3747,6 +3795,15 @@ export function buildZoneWorld(
     benchVise.position.set(20.6, 0.97, -0.28);
     root.add(utilBench, benchVise);
     colliders.push({ minX: 20.32, maxX: 22.48, minZ: -0.48, maxZ: 0.35, active: true });
+    addKeyItemProp(
+      'item_elevator_key',
+      '2F Elevator Override Key',
+      'Unlocks Floor 2 on the Patient Elevator Panel',
+      21.9,
+      0.89,
+      -0.1,
+      'brass_key'
+    );
 
     // Overhead Power Conduit Trays, Pipe Risers, Fire Cabinet & Floor Stains / Props
     addCeilingConduit(18.7, -0.7, 27.6, -0.7, 3.4);
@@ -6548,7 +6605,7 @@ export function buildZoneWorld(
       unstableFlicker: false,
       roomBounds: [{ minX: 10.0, maxX: 18.0, minZ: -12.5, maxZ: -3.2 }],
     });
-  } else {
+  } else if (zoneId === 'mortuary') {
     // ==========================================================================
     // STANDALONE INTERIOR: MORTUARY 01 (16m x 16m) & COLD STORAGE FREEZER (8m x 16m)
     // ==========================================================================
@@ -6716,20 +6773,894 @@ export function buildZoneWorld(
       permanentlyDead: true,
       roomBounds: [{ minX: 4.0, maxX: 12.0, minZ: -8.0, maxZ: 8.0 }],
     });
+  } else if (zoneId === 'second_floor') {
+    // --------------------------------------------------------------------------
+    // SECOND FLOOR (PLAN 2X): CENTRAL ADMIN HUB | EAST PSYCHIATRY | WEST WARDS
+    // --------------------------------------------------------------------------
+    spawnPos = new THREE.Vector3(7.4, 1.65, 8.3);
+    spawnYaw = Math.PI / 2;
+
+    const addFloor2Threshold = (axis: 'x' | 'z', cx: number, cz: number, length: number, mat: THREE.Material = matBrass) => {
+      const geo = track(
+        axis === 'x' ? new THREE.BoxGeometry(length, 0.016, 0.18) : new THREE.BoxGeometry(0.18, 0.016, length)
+      );
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(cx, 0.008, cz);
+      root.add(mesh);
+    };
+
+    const addAmberBulkhead = (x: number, y: number, z: number, rotY = 0, intensity = 0.72, distance = 11.5) => {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      const cage = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.14, 0.09)), matDarkMetal);
+      const lensMat = track(new THREE.MeshBasicMaterial({ color: 0xf4a442 }));
+      const lens = new THREE.Mesh(track(new THREE.BoxGeometry(0.2, 0.08, 0.04)), lensMat);
+      lens.position.z = 0.042;
+      g.add(cage, lens);
+      root.add(g);
+
+      const light = new THREE.PointLight(0xf39c38, intensity, distance, 1.95);
+      light.position.set(
+        x + Math.sin(rotY) * 0.25,
+        y - 0.12,
+        z + Math.cos(rotY) * 0.25
+      );
+      root.add(light);
+      flickerLights.push({
+        light,
+        bulbMesh: lens,
+        bulbMat: lensMat,
+        baseIntensity: intensity,
+        emergencyIntensity: intensity,
+        speed: 1.9,
+        phase: Math.random() * Math.PI * 2,
+        active: true,
+        requiresGenerator: false,
+        unstableFlicker: true,
+        cutoutTimer: 0,
+        nextCutoutCooldown: 10 + Math.random() * 14,
+        litColorHex: 0xf39c38,
+      });
+    };
+
+    const addBoardedWindow = (wx: number, wy: number, wz: number, rotY: number, w = 2.0, h = 1.55) => {
+      addExteriorWindow(wx, wy, wz, rotY, w, h);
+      const bg = new THREE.Group();
+      bg.position.set(wx, wy, wz);
+      bg.rotation.y = rotY;
+      const plankOffsets = [
+        { y: 0.42, rz: 0.06 },
+        { y: 0.02, rz: -0.05 },
+        { y: -0.4, rz: 0.07 },
+      ];
+      for (const p of plankOffsets) {
+        const plank = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.22, 0.18, 0.045)), matWood);
+        plank.position.set(0, p.y, 0.135);
+        plank.rotation.z = p.rz;
+        bg.add(plank);
+      }
+      root.add(bg);
+    };
+
+    const addHauntSilhouette = (id: string, x: number, z: number, rotY: number) => {
+      const sg = new THREE.Group();
+      sg.position.set(x, 0, z);
+      sg.rotation.y = rotY;
+      sg.userData.hauntSilhouette = true;
+      sg.userData.hauntId = id;
+      const shadowMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x060809,
+          roughness: 0.98,
+          metalness: 0.0,
+        })
+      );
+      const coat = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.27, 1.28, 10)), shadowMat);
+      coat.position.y = 0.72;
+      const chest = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.48, 0.22)), shadowMat);
+      chest.position.y = 1.32;
+      const neck = new THREE.Mesh(track(new THREE.CylinderGeometry(0.06, 0.08, 0.14, 8)), shadowMat);
+      neck.position.y = 1.58;
+      const head = new THREE.Mesh(track(new THREE.SphereGeometry(0.115, 10, 10)), shadowMat);
+      head.scale.set(0.88, 1.15, 0.95);
+      head.position.y = 1.72;
+      for (const sx of [-0.24, 0.24]) {
+        const arm = new THREE.Mesh(track(new THREE.CylinderGeometry(0.055, 0.042, 0.68, 7)), shadowMat);
+        arm.position.set(sx, 1.18, 0.02);
+        arm.rotation.z = sx < 0 ? 0.08 : -0.08;
+        sg.add(arm);
+      }
+      sg.add(coat, chest, neck, head);
+      root.add(sg);
+    };
+
+    const addPaddedCellLiner = (minX: number, maxX: number, minZ: number, maxZ: number, doorWall: 'north' | 'south', doorCx: number, doorW = 1.3) => {
+      const padH = 2.6;
+      const inset = 0.11;
+      const xL = minX + inset;
+      const xR = maxX - inset;
+      const zN = minZ + inset;
+      const zS = maxZ - inset;
+      // Side walls
+      addWall(xL, zN, xL, zS, padH, matPaddedWall, false);
+      addWall(xR, zN, xR, zS, padH, matPaddedWall, false);
+      if (doorWall === 'south') {
+        addWall(xL, zN, xR, zN, padH, matPaddedWall, false);
+        addWall(xL, zS, doorCx - doorW / 2, zS, padH, matPaddedWall, false);
+        addWall(doorCx + doorW / 2, zS, xR, zS, padH, matPaddedWall, false);
+      } else {
+        addWall(xL, zS, xR, zS, padH, matPaddedWall, false);
+        addWall(xL, zN, doorCx - doorW / 2, zN, padH, matPaddedWall, false);
+        addWall(doorCx + doorW / 2, zN, xR, zN, padH, matPaddedWall, false);
+      }
+      // Bare floor mat in center
+      const padMat = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 0.08, 1.95)), matTapeLabel);
+      padMat.position.set((minX + maxX) / 2, 0.04, (minZ + maxZ) / 2);
+      root.add(padMat);
+    };
+
+    // --------------------------------------------------------------------------
+    // A. FLOORS & CEILINGS (THREE DISTINCT WINGS + ELEVATOR SHAFT)
+    // --------------------------------------------------------------------------
+    addFloorCeiling(-6.2, 6.2, 5.0, 12.6, matFloor2Terrazzo, true, 3.6); // 2F Elevator Lobby
+    addFloorCeiling(6.2, 8.6, 7.2, 9.4, matFloor2Linoleum, true, 2.9); // Elevator Shaft
+    addFloorCeiling(-7.5, 9.0, -2.0, 5.0, matFloor2Terrazzo, true, 3.6); // Central Admin Spine
+    addFloorCeiling(-7.5, 1.6, -9.5, -2.0, matFloor2Linoleum, true, 3.6); // Typist Pool
+    addFloorCeiling(1.6, 9.0, -13.0, -2.0, matFloor2Linoleum, true, 3.6); // Records & Billing Archive
+    addFloorCeiling(-7.5, 1.6, -15.5, -9.5, matWood, true, 3.6); // Director's Executive Suite
+
+    // East Psychiatry & EEG Suite
+    addFloorCeiling(9.0, 23.0, -0.5, 5.5, matFloor2Terrazzo, true, 3.6); // Psychiatry Hallway
+    addFloorCeiling(9.0, 23.0, -9.0, -0.5, matFloor2Linoleum, true, 3.6); // 3 Psychiatrist Offices
+    addFloorCeiling(23.0, 27.0, -9.0, 5.5, matFloor2Linoleum, true, 3.6); // EEG Control + Bay
+
+    // West Mental Wards
+    addFloorCeiling(-10.5, -7.5, -0.5, 3.5, matFloor2Terrazzo, true, 3.6); // Wards Airlock
+    addFloorCeiling(-19.5, -10.5, -4.5, 6.5, matFloor2Linoleum, true, 3.6); // Ward 2A Acute Bay
+    addFloorCeiling(-25.0, -10.5, -15.5, -4.5, matFloor2Linoleum, true, 3.6); // Ward 2B Padded Seclusion Wing
+    addFloorCeiling(-28.5, -25.0, -15.5, -4.5, matFloor2Linoleum, true, 3.6, 0, matCeilingConcrete); // Hydrotherapy Alcove
+
+    // Surface sound zones
+    surfaceZones.push(
+      { minX: -7.5, maxX: 1.6, minZ: -15.5, maxZ: -9.5, surface: 'wood' },
+      { minX: -28.5, maxX: -25.0, minZ: -15.5, maxZ: -4.5, surface: 'concrete' }
+    );
+
+    // --------------------------------------------------------------------------
+    // B. 1970s PATIENT ELEVATOR SHAFT & CAB (2F ARRIVAL)
+    // --------------------------------------------------------------------------
+    addWall(6.2, 5.0, 6.2, 7.6, 3.6, matTealPeelWall);
+    addDoorLintel(6.2, 7.6, 6.2, 9.0, 2.45, 3.6, matTealPeelWall);
+    addWall(6.2, 9.0, 6.2, 12.6, 3.6, matTealPeelWall);
+    addWall(6.2, 7.2, 8.6, 7.2, 3.6, matTealPeelWall);
+    addWall(8.6, 7.2, 8.6, 9.4, 3.6, matTealPeelWall);
+    addWall(6.2, 9.4, 8.6, 9.4, 3.6, matTealPeelWall);
+
+    for (const jz of [7.58, 9.02]) {
+      const jamb = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 2.46, 0.08)), matVintageBronze);
+      jamb.position.set(6.2, 1.23, jz);
+      root.add(jamb);
+    }
+    const elevHeader2 = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.14, 1.54)), matVintageBronze);
+    elevHeader2.position.set(6.2, 2.5, 8.3);
+    addFloor2Threshold('z', 6.2, 8.3, 1.44, matBrass);
+    root.add(elevHeader2);
+
+    const dialHousing2 = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.42, 0.72)), matVintageBronze);
+    dialHousing2.position.set(6.08, 2.78, 8.3);
+    const dialMat2 = track(
+      new THREE.MeshStandardMaterial({
+        map: track(createVintageElevatorDialTexture('2')),
+        roughness: 0.42,
+        metalness: 0.18,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      })
+    );
+    const dialFace2 = new THREE.Mesh(track(new THREE.PlaneGeometry(0.66, 0.37)), dialMat2);
+    dialFace2.rotation.y = -Math.PI / 2;
+    dialFace2.position.set(6.046, 2.78, 8.3);
+    root.add(dialHousing2, dialFace2);
+
+    const callBox2 = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.28, 0.15)), matBrass);
+    callBox2.position.set(6.085, 1.24, 7.38);
+    const callBtnUp2 = new THREE.Mesh(track(new THREE.CylinderGeometry(0.022, 0.022, 0.024, 10)), matDarkMetal);
+    callBtnUp2.rotation.z = Math.PI / 2;
+    callBtnUp2.position.set(6.055, 1.29, 7.38);
+    const callBtnDn2 = new THREE.Mesh(track(new THREE.CylinderGeometry(0.022, 0.022, 0.024, 10)), matAmber);
+    callBtnDn2.rotation.z = Math.PI / 2;
+    callBtnDn2.position.set(6.055, 1.19, 7.38);
+    root.add(callBox2, callBtnUp2, callBtnDn2);
+
+    const buildElevLeaf2 = (): THREE.Group => {
+      const leaf = new THREE.Group();
+      const body = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 2.42, 0.05)), matVintageBronze);
+      const walnutInset = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 2.12, 0.054)), matWood);
+      walnutInset.position.set(-0.04, 0, 0);
+      const trimEdge = new THREE.Mesh(track(new THREE.BoxGeometry(0.045, 2.42, 0.06)), matDarkMetal);
+      trimEdge.position.x = 0.32;
+      const visionFrame = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.72, 0.06)), matBrass);
+      visionFrame.position.set(0.04, 0.42, 0);
+      const visionGlass = new THREE.Mesh(track(new THREE.BoxGeometry(0.085, 0.64, 0.066)), matDoorGlass);
+      visionGlass.position.set(0.04, 0.42, 0);
+      leaf.add(body, walnutInset, trimEdge, visionFrame, visionGlass);
+      return leaf;
+    };
+
+    const elevDoorGroup2 = new THREE.Group();
+    const elevLeftLeaf2 = buildElevLeaf2();
+    elevLeftLeaf2.rotation.y = -Math.PI / 2;
+    elevLeftLeaf2.position.set(6.2, 1.21, 7.96);
+    const elevRightLeaf2 = buildElevLeaf2();
+    elevRightLeaf2.rotation.y = Math.PI / 2;
+    elevRightLeaf2.position.set(6.2, 1.21, 8.64);
+    elevDoorGroup2.add(elevLeftLeaf2, elevRightLeaf2);
+    root.add(elevDoorGroup2);
+
+    const elevCollider2: AabbCollider = {
+      minX: 6.06,
+      maxX: 6.34,
+      minZ: 7.6,
+      maxZ: 9.0,
+      id: 'sliding_elevator_door_2f',
+      active: true,
+    };
+    colliders.push(elevCollider2);
+
+    const elevInteractable2 = registerInteractable(
+      'sliding_elevator_door_2f',
+      'elevator_door',
+      '1970s Patient Elevator (Floor 2X)',
+      elevDoorGroup2,
+      new THREE.Vector3(6.2, 1.26, 8.3),
+      [0.85, 2.4, 1.5],
+      'Open Elevator Doors',
+      'sliding_elevator_door_2f'
+    );
+    registerInteractable(
+      'elevator_call_button_2f',
+      'elevator_door',
+      'Brass Elevator Call Plate',
+      callBox2,
+      new THREE.Vector3(6.05, 1.24, 7.38),
+      [0.44, 0.56, 0.44],
+      'Open / Close Elevator Doors',
+      'sliding_elevator_door_2f'
+    );
+    slidingDoors.push({
+      id: 'sliding_elevator_door_2f',
+      axis: 'z',
+      leftLeaf: elevLeftLeaf2,
+      rightLeaf: elevRightLeaf2,
+      leftClosedCoord: 7.96,
+      rightClosedCoord: 8.64,
+      slideDist: 0.45,
+      currentSlide: 0,
+      targetSlide: 0,
+      isOpen: false,
+      collider: elevCollider2,
+      interactable: elevInteractable2,
+    });
+
+    // Cab interior (x: 6.32..8.48, z: 7.32..9.28)
+    const cabFloor2 = new THREE.Mesh(track(new THREE.BoxGeometry(2.14, 0.03, 1.94)), matFloor2Linoleum);
+    cabFloor2.position.set(7.4, 0.015, 8.3);
+    const cabCeilCanopy2 = new THREE.Mesh(track(new THREE.BoxGeometry(2.14, 0.06, 1.94)), matMahogany);
+    cabCeilCanopy2.position.set(7.4, 2.74, 8.3);
+    const cabDiffuser2 = new THREE.Mesh(track(new THREE.BoxGeometry(1.52, 0.03, 1.32)), matCreamPanel);
+    cabDiffuser2.position.set(7.4, 2.69, 8.3);
+    const cabPanelEast2 = new THREE.Mesh(track(new THREE.BoxGeometry(0.03, 2.68, 1.92)), matMahogany);
+    cabPanelEast2.position.set(8.475, 1.37, 8.3);
+    const cabPanelN2 = new THREE.Mesh(track(new THREE.BoxGeometry(2.12, 2.68, 0.03)), matMahogany);
+    cabPanelN2.position.set(7.4, 1.37, 7.325);
+    const cabPanelS2 = new THREE.Mesh(track(new THREE.BoxGeometry(2.12, 2.68, 0.03)), matMahogany);
+    cabPanelS2.position.set(7.4, 1.37, 9.275);
+    root.add(cabFloor2, cabCeilCanopy2, cabDiffuser2, cabPanelEast2, cabPanelN2, cabPanelS2);
+
+    const cabRailEast2 = new THREE.Mesh(track(new THREE.CylinderGeometry(0.024, 0.024, 1.72, 10)), matBrass);
+    cabRailEast2.rotation.x = Math.PI / 2;
+    cabRailEast2.position.set(8.36, 0.94, 8.3);
+    const cabPanelCtrl2 = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.56, 0.045)), matBrass);
+    cabPanelCtrl2.position.set(6.58, 1.26, 7.365);
+    for (const [by, colMat] of [
+      [1.4, matAmber],
+      [1.31, matCreamPanel],
+      [1.22, matCreamPanel],
+      [1.11, matDarkMetal],
+    ] as const) {
+      const btn = new THREE.Mesh(track(new THREE.CylinderGeometry(0.02, 0.02, 0.025, 10)), colMat);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(6.58, by, 7.392);
+      root.add(btn);
+    }
+    root.add(cabRailEast2, cabPanelCtrl2);
+    registerInteractable(
+      'elevator_floor_panel_2f',
+      'elevator_panel',
+      '1970s Brass Car Panel (Return to Floor 1X)',
+      cabPanelCtrl2,
+      new THREE.Vector3(6.58, 1.26, 7.39),
+      [0.44, 0.68, 0.4],
+      'Ride Lift Down to Floor 1X',
+      'elevator_floor_panel_2f'
+    );
+    addFlickerLight(7.4, 2.52, 8.3, 1.4, 6.5, 1.4, false, {
+      color: 0xf4c878,
+      requiresGenerator: false,
+      initialOn: true,
+      emergencyIntensity: 0.78,
+      unstableFlicker: true,
+    });
+
+    // --------------------------------------------------------------------------
+    // C. CENTRAL ADMINISTRATIVE HUB (LOBBY, SPINE, TYPIST POOL, RECORDS, DIRECTOR)
+    // --------------------------------------------------------------------------
+    // 2F Elevator Lobby Perimeter
+    addWall(-6.2, 12.6, 6.2, 12.6, 3.6, matTealPeelWall);
+    addWall(-6.2, 5.0, -6.2, 12.6, 3.6, matTealPeelWall);
+    addWall(-6.2, 5.0, -2.2, 5.0, 3.6, matTealPeelWall);
+    addOpenDoorway('x', 0, 5.0, 4.4, matTealPeelWall);
+    addWall(2.2, 5.0, 6.2, 5.0, 3.6, matTealPeelWall);
+
+    addBoardedWindow(-3.6, 1.85, 12.48, Math.PI, 2.1, 1.55);
+    addBoardedWindow(3.6, 1.85, 12.48, Math.PI, 2.1, 1.55);
+
+    const dir2Panel = new THREE.Mesh(track(new THREE.BoxGeometry(2.15, 1.42, 0.06)), matMahogany);
+    dir2Panel.position.set(0, 1.86, 12.48);
+    const dir2Face = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(2.0, 1.28)),
+      track(
+        new THREE.MeshStandardMaterial({
+          map: track(createFloor2DirectoryTexture()),
+          roughness: 0.64,
+          metalness: 0.08,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        })
+      )
+    );
+    dir2Face.rotation.y = Math.PI;
+    dir2Face.position.set(0, 1.86, 12.44);
+    root.add(dir2Panel, dir2Face);
+
+    // Check-in counter in Lobby
+    const lobbyCounter = new THREE.Mesh(track(new THREE.BoxGeometry(2.8, 1.04, 0.72)), matMahogany);
+    lobbyCounter.position.set(-4.1, 0.52, 7.2);
+    root.add(lobbyCounter);
+    colliders.push({ minX: -5.54, maxX: -2.66, minZ: 6.82, maxZ: 7.58, active: true });
+    addRotaryPhone(-4.8, 1.05, 7.15, 0.35);
+    addServiceBell(-3.1, 1.05, 7.35);
+    addNoteProp('note_2f_lobby', 'LOG-12 // Floor 2X Transfer Ledger', -3.9, 1.06, 7.22, -0.2);
+
+    addWaitingBench(-5.5, 10.6, Math.PI / 2, 2.2);
+    addWaitingBench(4.5, 11.9, Math.PI, 2.1);
+    addWheelchair(3.4, 10.2, -2.4);
+    addOverturnedChair(-1.8, 9.8, 0.6);
+    addDebrisScatter(0.5, 9.2, 3.2, 8);
+    addStainDecal(-0.6, 0.012, 8.2, 1.8, 1.1, 0.4, 'rust');
+    addHangingSign(0, 3.06, 5.8, 0, 'ADMIN · PSYCHIATRY · WARDS');
+    addCorridorHandrail(-6.06, 5.4, -6.06, 12.2, 0.96);
+
+    // Central Admin Spine Perimeter (x: -7.5..+9.0, z: -2.0..+5.0)
+    addWall(-7.5, 5.0, -6.2, 5.0, 3.6, matTealPeelWall);
+    addWall(6.2, 5.0, 9.0, 5.0, 3.6, matTealPeelWall);
+    addWall(-7.5, -2.0, -3.95, -2.0, 3.6, matTealPeelWall);
+    addWall(-2.05, -2.0, 4.15, -2.0, 3.6, matTealPeelWall);
+    addWall(6.05, -2.0, 9.0, -2.0, 3.6, matTealPeelWall);
+    addWall(9.0, -2.0, 9.0, 1.0, 3.6, matTealPeelWall);
+    addOpenDoorway('z', 9.0, 2.2, 2.4, matTealPeelWall);
+    addWall(9.0, 3.4, 9.0, 5.5, 3.6, matTealPeelWall);
+    addWall(-7.5, -2.0, -7.5, 0.3, 3.6, matTealPeelWall);
+    addOpenDoorway('z', -7.5, 1.5, 2.4, matTealPeelWall);
+    addWall(-7.5, 2.7, -7.5, 5.0, 3.6, matTealPeelWall);
+
+    addHangingSign(7.5, 3.06, 2.2, -Math.PI / 2, 'PSYCHIATRY & EEG ->');
+    addHangingSign(-6.1, 3.06, 1.5, Math.PI / 2, '<- MENTAL WARDS 2A/2B');
+    addRoomPlaque(-3.0, 2.78, -1.86, 0, 'STENOGRAPHY POOL', 'ADMIN 201');
+    addRoomPlaque(5.1, 2.78, -1.86, 0, 'RECORDS ARCHIVE', 'ADMIN 202');
+
+    // Stenography & Typist Pool (x: -7.5..+1.6, z: -9.5..-2.0)
+    addWall(-7.5, -9.5, -7.5, -2.0, 3.6, matTealPeelWall);
+    addWall(1.6, -13.0, 1.6, -2.0, 3.6, matTealPeelWall);
+    addWall(-7.5, -9.5, -3.95, -9.5, 3.6, matTealPeelWall);
+    addWall(-2.05, -9.5, 1.6, -9.5, 3.6, matTealPeelWall);
+    addSwingingDoor('swing_2f_typo_door', 'x', -3.0, -2.0, 1.9, matDoorSage, 'Stenography & Typist Pool', {
+      hasViewport: true,
+      doubleLeaf: true,
+      swingDir: -1,
+    });
+    for (const [dx, dz] of [
+      [-5.2, -4.4],
+      [-1.1, -4.4],
+      [-5.2, -7.2],
+      [-1.1, -7.2],
+    ]) {
+      addDesk(dx, dz, 0, true);
+      addChair(dx, dz - 0.72, 0);
+      addTypewriter(dx + 0.12, 0.82, dz, 0.1);
+    }
+    addFilingCabinet(-7.1, -3.4, Math.PI / 2);
+    addFilingCabinet(-7.1, -6.0, Math.PI / 2);
+    addWallCorkboard(-7.36, 1.82, -7.9, Math.PI / 2, 1.5, 0.9);
+    addBatteryProp('bat_2f_admin', -5.3, 0.84, -7.25);
+
+    // Records & Billing Archive (x: +1.6..+9.0, z: -13.0..-2.0)
+    addWall(1.6, -13.0, 9.0, -13.0, 3.6, matTealPeelWall);
+    addWall(9.0, -13.0, 9.0, -2.0, 3.6, matTealPeelWall);
+    addSwingingDoor('swing_2f_records_door', 'x', 5.1, -2.0, 1.9, matDoorSage, 'Records & Billing Archive', {
+      hasViewport: true,
+      doubleLeaf: true,
+      swingDir: -1,
+    });
+    addFloorToCeilingShelves(3.5, -5.2, 2.8, Math.PI / 2, 3.0);
+    addFloorToCeilingShelves(6.8, -5.2, 2.8, Math.PI / 2, 3.0);
+    addFloorToCeilingShelves(3.5, -9.1, 2.8, Math.PI / 2, 3.0);
+    addFloorToCeilingShelves(6.8, -9.1, 2.8, Math.PI / 2, 3.0);
+    addDesk(5.1, -11.4, 0, true);
+    addNoteProp('note_2f_records', 'LOG-13 // Unbilled Ward Transfers', 5.05, 0.84, -11.38, 0.25);
+    addFilingCabinet(8.55, -7.0, -Math.PI / 2);
+    addOverturnedChair(5.3, -7.4, -0.7);
+    addDebrisScatter(5.1, -7.8, 2.5, 7);
+
+    // Locked Medical Director's Executive Suite (x: -7.5..+1.6, z: -15.5..-9.5)
+    addWall(-7.5, -15.5, -7.5, -9.5, 3.6, matTealPeelWall);
+    addWall(1.6, -15.5, 1.6, -9.5, 3.6, matTealPeelWall);
+    addWall(-7.5, -15.5, 1.6, -15.5, 3.6, matTealPeelWall);
+    addRoomPlaque(-3.0, 2.78, -9.36, 0, 'MEDICAL DIRECTOR', 'DR. ALDRIDGE');
+    addSwingingDoor('swing_2f_director_door', 'x', -3.0, -9.5, 1.9, matMahogany, 'Medical Director’s Office', {
+      locked: true,
+      requiredItem: 'item_2f_director_key',
+      doubleLeaf: true,
+      hasViewport: true,
+      swingDir: -1,
+    });
+    const dirRug = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(4.2, 2.8)),
+      track(
+        new THREE.MeshStandardMaterial({
+          map: track(createWovenRugTexture()),
+          roughness: 0.92,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        })
+      )
+    );
+    dirRug.rotation.x = -Math.PI / 2;
+    dirRug.position.set(-3.0, 0.012, -12.6);
+    root.add(dirRug);
+    addDesk(-3.0, -13.2, 0, true);
+    addChair(-3.0, -14.1, 0);
+    addRotaryPhone(-3.6, 0.84, -13.15, 0.2);
+    addNoteProp('note_2f_director', 'LOG-16 // Director’s Tape Memorandum', -3.05, 0.84, -13.18, -0.15);
+    addBatteryProp('bat_2f_director', -2.32, 0.84, -13.25);
+    addPigeonholeRack(-7.15, -12.5, Math.PI / 2, 2.4, 2.1);
+    addFilingCabinet(1.15, -12.5, -Math.PI / 2);
+    addIrWallMessage(-3.0, 1.85, -15.36, 0, ['2B-4 NEVER DISCHARGED'], 2.2, 0.95);
+
+    const sw2fAdminOn = addWallLightSwitch(
+      'sw_2f_admin_lights',
+      'circuit_2f_admin',
+      3.4,
+      1.35,
+      5.15,
+      0,
+      '2F Admin Wing Breakers',
+      undefined,
+      true
+    );
+
+    // --------------------------------------------------------------------------
+    // D. EAST PSYCHIATRY & EEG SUITE (x: +9.0..+27.0, z: -9.0..+5.5)
+    // --------------------------------------------------------------------------
+    addWall(9.0, 5.5, 23.0, 5.5, 3.6, matTealPeelWall);
+    addWall(9.0, -9.0, 27.0, -9.0, 3.6, matTealPeelWall);
+    // Corridor South wall Rorschach boards, handrails & benches
+    addCorridorHandrail(9.4, 5.36, 22.6, 5.36, 0.96);
+    addWaitingBench(13.2, 4.85, Math.PI, 2.0);
+    addWaitingBench(18.8, 4.85, Math.PI, 2.0);
+    for (const rx of [12.0, 17.2]) {
+      const rFrame = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 1.15, 0.04)), matWood);
+      rFrame.position.set(rx, 1.85, 5.38);
+      const rArt = new THREE.Mesh(
+        track(new THREE.PlaneGeometry(0.78, 1.02)),
+        track(
+          new THREE.MeshStandardMaterial({
+            map: track(createRorschachChartTexture()),
+            roughness: 0.78,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+          })
+        )
+      );
+      rArt.rotation.y = Math.PI;
+      rArt.position.set(rx, 1.85, 5.35);
+      root.add(rFrame, rArt);
+    }
+
+    // Psychiatry offices partition along z = -0.5
+    addWall(9.0, -0.5, 10.6, -0.5, 3.6, matTealPeelWall);
+    addWall(12.0, -0.5, 15.2, -0.5, 3.6, matTealPeelWall);
+    addWall(16.6, -0.5, 19.9, -0.5, 3.6, matTealPeelWall);
+    addWall(21.3, -0.5, 23.0, -0.5, 3.6, matTealPeelWall);
+    addWall(13.6, -9.0, 13.6, -0.5, 3.6, matTealPeelWall);
+    addWall(18.2, -9.0, 18.2, -0.5, 3.6, matTealPeelWall);
+
+    addRoomPlaque(11.3, 2.78, -0.36, 0, 'DR. VANCE', 'PSYCH 204');
+    addRoomPlaque(15.9, 2.78, -0.36, 0, 'DR. KESSLER', 'PSYCH 205');
+    addRoomPlaque(20.6, 2.78, -0.36, 0, 'DR. MERCER', 'PSYCH 206');
+
+    addSwingingDoor('swing_2f_office1_door', 'x', 11.3, -0.5, 1.4, matDoorSage, 'Dr. Vance’s Office', {
+      hasViewport: true,
+      swingDir: -1,
+    });
+    addSwingingDoor('swing_2f_office2_door', 'x', 15.9, -0.5, 1.4, matDoorSage, 'Dr. Kessler’s Office', {
+      hasViewport: true,
+      swingDir: -1,
+    });
+    addSwingingDoor('swing_2f_office3_door', 'x', 20.6, -0.5, 1.4, matDoorSage, 'Dr. Mercer’s Office', {
+      hasViewport: true,
+      swingDir: -1,
+    });
+
+    // Office 1 (Dr. Vance)
+    addDesk(11.2, -6.6, 0, true);
+    addChair(11.2, -7.5, 0);
+    addExamCouch(12.6, -3.8, 0);
+    addOverturnedChair(10.6, -4.4, 0.5);
+
+    // Office 2 (Dr. Kessler)
+    addDesk(15.8, -6.6, 0, true);
+    addChair(15.8, -7.5, 0);
+    addExamCouch(14.5, -3.8, 0);
+    addFilingCabinet(17.7, -7.8, -Math.PI / 2);
+    addBatteryProp('bat_2f_psych', 16.2, 0.84, -6.5);
+
+    // Office 3 (Dr. Mercer)
+    addDesk(20.5, -6.6, 0, true);
+    addChair(20.5, -7.5, 0);
+    addExamCouch(21.9, -3.8, 0);
+    addMedicalCabinet(19.0, -7.9, 0);
+    addNoteProp('note_2f_psychiatry', 'LOG-14 // Dr. Mercer’s EEG Notes', 20.25, 0.84, -6.55, 0.2);
+    addKeyItemProp(
+      'item_2f_director_key',
+      'Director’s Suite Brass Key',
+      'Unlocks Medical Director’s Office (Central Admin)',
+      21.05,
+      0.84,
+      -6.62,
+      'brass_key'
+    );
+
+    // EEG & One-Way Observation Suite (x: +23.0..+27.0, z: -9.0..+5.5)
+    addWall(27.0, -9.0, 27.0, 5.5, 3.6, matTealPeelWall);
+    addWall(23.0, 5.5, 27.0, 5.5, 3.6, matTealPeelWall);
+    addWall(23.0, -9.0, 23.0, -5.85, 3.6, matTealPeelWall);
+    addWall(23.0, -4.55, 23.0, 1.25, 3.6, matTealPeelWall);
+    addWall(23.0, 3.15, 23.0, 5.5, 3.6, matTealPeelWall);
+
+    addSwingingDoor('swing_2f_eeg_obs_door', 'z', 23.0, 2.2, 1.9, matDoorSage, 'EEG Observation Room', {
+      hasViewport: true,
+      doubleLeaf: true,
+      swingDir: 1,
+    });
+    addSwingingDoor('swing_2f_eeg_bay_door', 'z', 23.0, -5.2, 1.3, matDoorSage, 'EEG Exam Bay', {
+      hasViewport: true,
+      swingDir: 1,
+    });
+    addRoomPlaque(22.86, 2.78, 2.2, -Math.PI / 2, 'EEG OBSERVATION', 'BAY 207');
+
+    // One-way glass observation wall at z = -1.5 (x: 23.0..27.0)
+    addWall(23.0, -1.5, 27.0, -1.5, 1.05, matTealPeelWall, true);
+    addDoorLintel(23.0, -1.5, 27.0, -1.5, 2.35, 3.6, matTealPeelWall);
+    addWall(23.0, -1.5, 23.5, -1.5, 3.6, matTealPeelWall, true);
+    addWall(26.5, -1.5, 27.0, -1.5, 3.6, matTealPeelWall, true);
+    const obsGlass = new THREE.Mesh(track(new THREE.BoxGeometry(3.0, 1.3, 0.06)), matDoorGlass);
+    obsGlass.position.set(25.0, 1.7, -1.5);
+    root.add(obsGlass);
+
+    // EEG Control Console facing North glass
+    const eegConsole = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 0.92, 0.65)), matDarkMetal);
+    eegConsole.position.set(25.0, 0.46, -0.78);
+    const eegScreen = new THREE.Mesh(
+      track(new THREE.PlaneGeometry(0.68, 0.46)),
+      track(
+        new THREE.MeshStandardMaterial({
+          map: track(createEegTraceTexture()),
+          emissive: 0x3b2408,
+          emissiveIntensity: 0.55,
+          roughness: 0.35,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        })
+      )
+    );
+    eegScreen.rotation.y = Math.PI;
+    eegScreen.position.set(24.75, 1.24, -0.75);
+    const eegBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.54, 0.42)), matDarkMetal);
+    eegBox.position.set(24.75, 1.2, -0.54);
+    root.add(eegConsole, eegBox, eegScreen);
+    colliders.push({ minX: 23.9, maxX: 26.1, minZ: -1.12, maxZ: -0.44, active: true });
+
+    // EEG Restraint Chair & Mayo tray inside bay + Vanishing Silhouette
+    const eegChairSeat = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.14, 0.72)), matDarkMetal);
+    eegChairSeat.position.set(25.0, 0.56, -5.2);
+    const eegChairBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.66, 0.95, 0.14)), matDarkMetal);
+    eegChairBack.position.set(25.0, 1.06, -5.52);
+    const eegChairBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24, 0.32, 0.52, 10)), matStainless);
+    eegChairBase.position.set(25.0, 0.26, -5.2);
+    root.add(eegChairSeat, eegChairBack, eegChairBase);
+    colliders.push({ minX: 24.55, maxX: 25.45, minZ: -5.65, maxZ: -4.75, active: true });
+    addMayoInstrumentTray(26.15, -4.65, -0.5);
+    addStainDecal(25.0, 0.012, -5.0, 1.6, 1.4, 0.1, 'rust');
+    addHauntSilhouette('haunt_2f_eeg', 25.35, -3.55, 0);
+
+    const sw2fPsychOn = addWallLightSwitch(
+      'sw_2f_psych_lights',
+      'circuit_2f_psych',
+      9.85,
+      1.35,
+      -0.36,
+      0,
+      '2F Psychiatry Suite Breakers',
+      undefined,
+      true
+    );
+
+    // --------------------------------------------------------------------------
+    // E. WEST MENTAL WARDS (AIRLOCK, WARD 2A, WARD 2B PADDED CELLS, HYDROTHERAPY)
+    // --------------------------------------------------------------------------
+    // Security Airlock (x: -10.5..-7.5, z: -0.5..+3.5)
+    addWall(-10.5, -0.5, -7.5, -0.5, 3.6, matTealPeelWall);
+    addWall(-10.5, 3.5, -7.5, 3.5, 3.6, matTealPeelWall);
+    addWall(-10.5, -0.5, -10.5, 0.45, 3.6, matTealPeelWall);
+    addWall(-10.5, 2.55, -10.5, 3.5, 3.6, matTealPeelWall);
+    addSwingingDoor('swing_2f_wards_airlock', 'z', -10.5, 1.5, 2.1, matMetal, 'Mental Wards Airlock', {
+      hasViewport: true,
+      doubleLeaf: true,
+      swingDir: -1,
+    });
+    addRoomPlaque(-7.64, 2.78, 1.5, -Math.PI / 2, 'MENTAL WARDS', '2A · 2B');
+
+    const sw2fWardsOn = addWallLightSwitch(
+      'sw_2f_wards_lights',
+      'circuit_2f_wards',
+      -9.0,
+      1.35,
+      -0.36,
+      0,
+      '2F Mental Wards Breakers',
+      undefined,
+      true
+    );
+
+    // Ward 2A Acute Bay (x: -19.5..-10.5, z: -4.5..+6.5)
+    addWall(-10.5, -4.5, -10.5, -0.5, 3.6, matTealPeelWall);
+    addWall(-10.5, 3.5, -10.5, 6.5, 3.6, matTealPeelWall);
+    addWall(-19.5, 6.5, -10.5, 6.5, 3.6, matTealPeelWall);
+    addWall(-19.5, -4.5, -19.5, 6.5, 3.6, matTealPeelWall);
+    addWall(-19.5, -4.5, -14.05, -4.5, 3.6, matTealPeelWall);
+    addWall(-11.95, -4.5, -10.5, -4.5, 3.6, matTealPeelWall);
+    addSwingingDoor('swing_2f_ward2b_door', 'x', -13.0, -4.5, 2.1, matDoorSage, 'Ward 2B Seclusion Wing', {
+      hasViewport: true,
+      doubleLeaf: true,
+      swingDir: -1,
+    });
+    addRoomPlaque(-13.0, 2.78, -4.36, 0, 'WARD 2B // SECLUSION', 'RESTRICTED');
+
+    addBoardedWindow(-15.0, 1.85, 6.38, Math.PI, 2.1, 1.55);
+    addBoardedWindow(-19.38, 1.85, 2.0, Math.PI / 2, 2.0, 1.55);
+    addHospitalBed(-17.8, 4.4, 0, true);
+    addHospitalBed(-15.0, 4.4, 0, true);
+    addHospitalBed(-17.8, -1.8, Math.PI, true);
+    addPrivacyCurtainDivider(-16.4, 4.4, 2.3, Math.PI / 2);
+    addNightstand(-16.4, 5.1, Math.PI);
+    addIvStand(-18.6, 4.8);
+    addDesk(-12.2, 4.8, Math.PI, true);
+    addRotaryPhone(-12.5, 0.84, 4.75, 0.15);
+    addTippedGurney(-15.2, -1.6, 0.35);
+    addWheelchair(-11.8, -2.5, -0.9);
+    addIrWallMessage(-10.64, 1.82, 5.0, -Math.PI / 2, ['KEEP 2B LOCKED AFTER 22:00'], 2.1, 0.9);
+
+    // Ward 2B Padded Seclusion Wing (x: -25.0..-10.5, z: -15.5..-4.5)
+    addWall(-10.5, -15.5, -10.5, -4.5, 3.6, matTealPeelWall);
+    addWall(-25.0, -15.5, -10.5, -15.5, 3.6, matTealPeelWall);
+
+    // Orderly Station in Ward 2B Entry Vestibule (x: -14.8..-10.5, z: -7.6..-4.5)
+    addDesk(-12.2, -6.2, -Math.PI / 2, true);
+    addNoteProp('note_2f_ward2b', 'LOG-15 // Ward 2B Seclusion Roster', -12.15, 0.84, -6.05, 0.3);
+    addBatteryProp('bat_2f_wards', -12.25, 0.84, -6.65);
+
+    // North Padded Cells (2B-1, 2B-2, 2B-3) along z: -15.5..-11.2
+    addWall(-15.3, -15.5, -15.3, -11.2, 3.6, matTealPeelWall);
+    addWall(-20.1, -15.5, -20.1, -11.2, 3.6, matTealPeelWall);
+    addWall(-25.0, -15.5, -25.0, -10.4, 3.6, matTealPeelWall);
+    addWall(-25.0, -11.2, -23.15, -11.2, 3.6, matTealPeelWall);
+    addWall(-21.85, -11.2, -18.35, -11.2, 3.6, matTealPeelWall);
+    addWall(-17.05, -11.2, -13.55, -11.2, 3.6, matTealPeelWall);
+    addWall(-12.25, -11.2, -10.5, -11.2, 3.6, matTealPeelWall);
+
+    addPaddedCellLiner(-15.3, -10.5, -15.5, -11.2, 'south', -12.9, 1.3);
+    addPaddedCellLiner(-20.1, -15.3, -15.5, -11.2, 'south', -17.7, 1.3);
+    addPaddedCellLiner(-25.0, -20.1, -15.5, -11.2, 'south', -22.5, 1.3);
+
+    addSwingingDoor('swing_2f_cell_2b1', 'x', -12.9, -11.2, 1.3, matMetal, 'Seclusion Cell 2B-1', {
+      hasViewport: true,
+      startOpen: true,
+      swingDir: -1,
+    });
+    addSwingingDoor('swing_2f_cell_2b2', 'x', -17.7, -11.2, 1.3, matMetal, 'Seclusion Cell 2B-2', {
+      hasViewport: true,
+      locked: true,
+      swingDir: -1,
+    });
+    addSwingingDoor('swing_2f_cell_2b3', 'x', -22.5, -11.2, 1.3, matMetal, 'Seclusion Cell 2B-3', {
+      hasViewport: true,
+      swingDir: -1,
+    });
+    addRoomPlaque(-12.9, 2.78, -11.06, 0, 'CELL 2B-1', 'OBSERVATION');
+    addRoomPlaque(-17.7, 2.78, -11.06, 0, 'CELL 2B-2', 'SEALED');
+    addRoomPlaque(-22.5, 2.78, -11.06, 0, 'CELL 2B-3', 'PADDING');
+    addIrWallMessage(-12.9, 1.65, -15.26, 0, ['IT SPEAKS THROUGH THE VENT'], 2.1, 0.85);
+    addIrWallMessage(-22.5, 1.65, -15.26, 0, ['DO NOT ANSWER 2B-4'], 2.1, 0.85);
+    addStainDecal(-12.8, 0.012, -13.4, 1.3, 1.1, 0.4, 'blood');
+
+    // South-West Padded Cell 2B-4 & Restraint Linen Closet along z: -7.6..-4.5
+    addWall(-25.0, -4.5, -19.5, -4.5, 3.6, matTealPeelWall);
+    addWall(-20.0, -7.6, -20.0, -4.5, 3.6, matTealPeelWall);
+    addWall(-15.0, -7.6, -15.0, -4.5, 3.6, matTealPeelWall);
+    addWall(-25.0, -7.6, -23.15, -7.6, 3.6, matTealPeelWall);
+    addWall(-21.85, -7.6, -18.15, -7.6, 3.6, matTealPeelWall);
+    addWall(-16.85, -7.6, -15.0, -7.6, 3.6, matTealPeelWall);
+    addPaddedCellLiner(-25.0, -20.0, -7.6, -4.5, 'north', -22.5, 1.3);
+
+    addSwingingDoor('swing_2f_cell_2b4', 'x', -22.5, -7.6, 1.3, matMetal, 'Seclusion Cell 2B-4', {
+      hasViewport: true,
+      locked: true,
+      swingDir: 1,
+    });
+    addSwingingDoor('swing_2f_linen_door', 'x', -17.5, -7.6, 1.3, matDoorSage, 'Restraint & Linen Closet', {
+      swingDir: 1,
+    });
+    addRoomPlaque(-22.5, 2.78, -7.74, Math.PI, 'CELL 2B-4', 'DO NOT OPEN');
+    addFloorToCeilingShelves(-17.5, -5.2, 3.2, 0, 2.9);
+
+    // West Corridor Haunt Figure
+    addHauntSilhouette('haunt_2f_ward2b', -24.3, -9.4, Math.PI / 2);
+
+    // Hydrotherapy Alcove (x: -28.5..-25.0, z: -15.5..-4.5)
+    addWall(-25.0, -8.4, -25.0, -4.5, 3.6, matTealPeelWall);
+    addOpenDoorway('z', -25.0, -9.4, 2.0, matTealPeelWall);
+    addWall(-28.5, -15.5, -28.5, -4.5, 3.6, matTileWall);
+    addWall(-28.5, -15.5, -25.0, -15.5, 3.6, matTileWall);
+    addWall(-28.5, -4.5, -25.0, -4.5, 3.6, matTileWall);
+    addBathTubAndSinks(-26.8, -6.5, Math.PI / 2);
+    addBathTubAndSinks(-26.8, -12.6, Math.PI / 2);
+    addStainDecal(-26.6, 0.012, -9.4, 1.9, 1.5, 0.2, 'rust');
+
+    // --------------------------------------------------------------------------
+    // F. FLOOR 2X LIGHTING (AMBER EMERGENCY BULKHEADS + FLICKERING FLUORESCENTS)
+    // --------------------------------------------------------------------------
+    addAmberBulkhead(0, 2.9, 12.48, Math.PI, 0.78, 12.0);
+    addAmberBulkhead(5.8, 2.9, 8.3, -Math.PI / 2, 0.65, 9.5);
+    addAmberBulkhead(-3.0, 2.9, -15.38, 0, 0.56, 9.0);
+    addAmberBulkhead(16.0, 2.9, 5.38, Math.PI, 0.72, 12.0);
+    addAmberBulkhead(25.0, 2.9, 5.38, Math.PI, 0.62, 10.0);
+    addAmberBulkhead(-15.0, 2.9, 6.38, Math.PI, 0.72, 11.5);
+    addAmberBulkhead(-25.0, 2.9, -9.4, Math.PI / 2, 0.75, 11.5);
+
+    // Admin Hub Flicker Lights
+    addFlickerLight(0, 3.35, 8.8, 2.4, 13.0, 1.4, true, {
+      circuitId: 'circuit_2f_admin',
+      initialOn: sw2fAdminOn,
+      color: 0xe6e8d4,
+      unstableFlicker: true,
+      roomBounds: [{ minX: -6.2, maxX: 6.2, minZ: 5.0, maxZ: 12.6 }],
+    });
+    addFlickerLight(0.5, 3.35, 1.5, 2.3, 13.0, 1.5, true, {
+      circuitId: 'circuit_2f_admin',
+      initialOn: sw2fAdminOn,
+      color: 0xe2e4cf,
+      unstableFlicker: true,
+      roomBounds: [{ minX: -7.5, maxX: 9.0, minZ: -2.0, maxZ: 5.0 }],
+    });
+    addFlickerLight(-3.0, 3.35, -5.8, 2.2, 12.0, 1.7, true, {
+      circuitId: 'circuit_2f_admin',
+      initialOn: sw2fAdminOn,
+      color: 0xe2e4cf,
+      unstableFlicker: true,
+      roomBounds: [{ minX: -7.5, maxX: 1.6, minZ: -9.5, maxZ: -2.0 }],
+    });
+    addFlickerLight(5.1, 3.35, -7.2, 2.2, 12.5, 1.8, true, {
+      circuitId: 'circuit_2f_admin',
+      initialOn: sw2fAdminOn,
+      color: 0xe2e4cf,
+      unstableFlicker: true,
+      roomBounds: [{ minX: 1.6, maxX: 9.0, minZ: -13.0, maxZ: -2.0 }],
+    });
+    addFlickerLight(-3.0, 3.35, -12.5, 2.0, 11.0, 1.2, true, {
+      circuitId: 'circuit_2f_admin',
+      initialOn: sw2fAdminOn,
+      color: 0xf4d29a,
+      unstableFlicker: true,
+      roomBounds: [{ minX: -7.5, maxX: 1.6, minZ: -15.5, maxZ: -9.5 }],
+    });
+
+    // East Psychiatry & EEG Lights
+    addFlickerLight(15.8, 3.35, 2.5, 2.3, 13.0, 1.6, true, {
+      circuitId: 'circuit_2f_psych',
+      initialOn: sw2fPsychOn,
+      color: 0xdce4d2,
+      unstableFlicker: true,
+      roomBounds: [{ minX: 9.0, maxX: 23.0, minZ: -0.5, maxZ: 5.5 }],
+    });
+    addFlickerLight(11.3, 3.35, -4.8, 2.0, 11.0, 1.5, true, {
+      circuitId: 'circuit_2f_psych',
+      initialOn: sw2fPsychOn,
+      color: 0xe6dec8,
+      unstableFlicker: true,
+      roomBounds: [{ minX: 9.0, maxX: 13.6, minZ: -9.0, maxZ: -0.5 }],
+    });
+    addFlickerLight(15.9, 3.35, -4.8, 2.0, 11.0, 1.7, true, {
+      circuitId: 'circuit_2f_psych',
+      initialOn: sw2fPsychOn,
+      color: 0xe6dec8,
+      unstableFlicker: true,
+      roomBounds: [{ minX: 13.6, maxX: 18.2, minZ: -9.0, maxZ: -0.5 }],
+    });
+    addFlickerLight(20.6, 3.35, -4.8, 2.0, 11.0, 1.6, true, {
+      circuitId: 'circuit_2f_psych',
+      initialOn: sw2fPsychOn,
+      color: 0xe6dec8,
+      unstableFlicker: true,
+      roomBounds: [{ minX: 18.2, maxX: 23.0, minZ: -9.0, maxZ: -0.5 }],
+    });
+    addFlickerLight(25.0, 2.35, -5.2, 2.6, 11.0, 2.1, true, {
+      circuitId: 'circuit_2f_psych',
+      initialOn: sw2fPsychOn,
+      color: 0xf4dfaa,
+      circularSurgicalHood: true,
+      hangingCordLen: 1.2,
+      unstableFlicker: true,
+      roomBounds: [{ minX: 23.0, maxX: 27.0, minZ: -9.0, maxZ: -1.5 }],
+    });
+
+    // West Mental Wards Lights
+    addFlickerLight(-15.0, 3.35, 1.2, 2.3, 13.0, 1.9, true, {
+      circuitId: 'circuit_2f_wards',
+      initialOn: sw2fWardsOn,
+      color: 0xd2dcd2,
+      unstableFlicker: true,
+      roomBounds: [{ minX: -19.5, maxX: -10.5, minZ: -4.5, maxZ: 6.5 }],
+    });
+    addFlickerLight(-15.0, 3.35, -9.4, 2.1, 12.5, 2.0, true, {
+      circuitId: 'circuit_2f_wards',
+      initialOn: sw2fWardsOn,
+      color: 0xd0dcd0,
+      unstableFlicker: true,
+      roomBounds: [{ minX: -25.0, maxX: -10.5, minZ: -11.2, maxZ: -7.6 }],
+    });
+    addFlickerLight(-26.8, 3.35, -9.4, 2.0, 11.0, 2.2, true, {
+      circuitId: 'circuit_2f_wards',
+      initialOn: sw2fWardsOn,
+      color: 0xbde0e8,
+      unstableFlicker: true,
+      roomBounds: [{ minX: -28.5, maxX: -25.0, minZ: -15.5, maxZ: -4.5 }],
+    });
   }
 
   // Subtle ambient indoor dust motes or frost mist
   const particles = addAtmosphericParticles(
     180,
-    zoneId === 'first_floor' ? 110 : zoneId === 'basement' ? 40 : 30,
-    zoneId === 'first_floor' ? 68 : zoneId === 'basement' ? 30 : 18,
+    zoneId === 'first_floor' ? 110 : zoneId === 'second_floor' ? 62 : zoneId === 'basement' ? 40 : 30,
+    zoneId === 'first_floor' ? 68 : zoneId === 'second_floor' ? 34 : zoneId === 'basement' ? 30 : 18,
     0.3,
     3.4,
     zoneId === 'mortuary' ? 0.032 : 0.025,
-    zoneId === 'mortuary' ? 0.2 : 0.14,
+    zoneId === 'mortuary' ? 0.2 : zoneId === 'second_floor' ? 0.18 : 0.14,
     zoneId === 'mortuary' ? 0xaad8e6 : 0xcac4b5,
     0,
-    zoneId === 'first_floor' ? -15 : 0
+    zoneId === 'first_floor' ? -15 : zoneId === 'second_floor' ? -2 : 0
   );
   const particleDriftY = -0.014;
 

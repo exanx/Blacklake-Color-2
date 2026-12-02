@@ -46,7 +46,10 @@ export type FloorWingWarpId =
   | 'medicine'
   | 'autopsy'
   | 'cold_storage'
-  | 'basement';
+  | 'basement'
+  | 'second_floor'
+  | 'second_floor_psych'
+  | 'second_floor_wards';
 
 const WING_WARP_COORDS: Record<
   FloorWingWarpId,
@@ -62,6 +65,9 @@ const WING_WARP_COORDS: Record<
   autopsy: { zone: 'autopsy', pos: [-9.2, 1.65, 0], yaw: -Math.PI / 2, label: 'Autopsy & Room Z' },
   cold_storage: { zone: 'mortuary', pos: [6.2, 1.65, 0], yaw: -Math.PI / 2, label: 'Cold Storage' },
   basement: { zone: 'basement', pos: [23.1, 5.25, 0], yaw: Math.PI / 2, label: 'Hospital Basement' },
+  second_floor: { zone: 'second_floor', pos: [4.6, 1.65, 8.3], yaw: Math.PI / 2, label: 'Floor 2X · Elevator Lobby' },
+  second_floor_psych: { zone: 'second_floor', pos: [13.2, 1.65, 2.2], yaw: -Math.PI / 2, label: 'Floor 2X · Psychiatry & EEG' },
+  second_floor_wards: { zone: 'second_floor', pos: [-13.0, 1.65, 1.5], yaw: Math.PI / 2, label: 'Floor 2X · Mental Wards 2A/2B' },
 };
 
 export interface EngineCallbacks {
@@ -141,6 +147,10 @@ export class GameEngine {
   private manuallyOffCircuits = new Set<string>();
   private generatorOn = false;
   private hauntCueTimer = 14;
+  private secondFloorHaunts: THREE.Object3D[] = [];
+  private eegGlanceTimer = 0;
+  private ward2bGlanceTimer = 0;
+  private ward2bKnockTimer = 6.5;
   private directorsPass = false;
   private autosaveAccum = 0;
 
@@ -160,6 +170,15 @@ export class GameEngine {
   private hoveredInteractable: WorldInteractable | null = null;
   private firstFloorReturnPos = new THREE.Vector3(2.8, 1.65, 10.8);
   private firstFloorReturnYaw = 0;
+  private elevatorRide: {
+    timer: number;
+    duration: number;
+    humPlayed: boolean;
+    switched: boolean;
+    targetZone: ZoneId;
+    shakeY: number;
+    shakeRoll: number;
+  } | null = null;
   private zoneTransition: {
     phase: 'out' | 'in';
     timer: number;
@@ -620,6 +639,8 @@ export class GameEngine {
       'item_mortuary_key',
       'item_cold_key',
       'item_exit_key',
+      'item_elevator_key',
+      'item_2f_director_key',
     ]) {
       this.inventoryItems.add(itemId);
     }
@@ -636,6 +657,7 @@ export class GameEngine {
       'swing_cold_door',
       'door_basement_enter',
       'door_entrance_exit',
+      'swing_2f_director_door',
     ]) {
       this.unlockedDoors.add(doorId);
     }
@@ -655,6 +677,9 @@ export class GameEngine {
       'circuit_autopsy',
       'circuit_mortuary',
       'circuit_basement',
+      'circuit_2f_admin',
+      'circuit_2f_psych',
+      'circuit_2f_wards',
     ]) {
       this.activeLightSwitches.add(cid);
     }
@@ -792,6 +817,17 @@ export class GameEngine {
       }
     }
 
+    const elevPanel = zone.interactables.find((i) => i.id === 'elevator_floor_panel');
+    if (elevPanel) {
+      const hasKey = this.inventoryItems.has('item_elevator_key');
+      elevPanel.subLabel =
+        this.directorsPass || (powerReady && hasKey)
+          ? 'Engage Lift to Floor 2X (Mental Wards & Admin)'
+          : !powerReady
+            ? 'Requires Backup Generator Power (East Utility Plant)'
+            : 'Requires 2F Elevator Override Key (Utility Plant Bench)';
+    }
+
     const keypad = zone.interactables.find((i) => i.id === 'keypad_autopsy');
     if (keypad) {
       const kLed = keypad.mesh.userData.ledMat as THREE.MeshBasicMaterial | undefined;
@@ -814,6 +850,7 @@ export class GameEngine {
     this.prologueActive = false;
     this.prologueCaption = null;
     this.zoneTransition = null;
+    this.elevatorRide = null;
     this.audio.playUiSound('unlock');
     if (wingId === 'ward1') {
       this.firstFloorReturnPos.set(-13.35, 1.65, 5.2);
@@ -833,6 +870,13 @@ export class GameEngine {
     } else if (wingId === 'basement') {
       this.firstFloorReturnPos.set(24.0, -1.95, -15.3);
       this.firstFloorReturnYaw = Math.PI;
+    } else if (
+      wingId === 'second_floor' ||
+      wingId === 'second_floor_psych' ||
+      wingId === 'second_floor_wards'
+    ) {
+      this.firstFloorReturnPos.set(5.4, 1.65, 8.3);
+      this.firstFloorReturnYaw = Math.PI / 2;
     }
     if (this.zoneId !== target.zone) {
       this.loadZone(target.zone, false);
@@ -1000,7 +1044,8 @@ export class GameEngine {
         save.zone === 'prison' ||
         save.zone === 'autopsy' ||
         save.zone === 'mortuary' ||
-        save.zone === 'basement'
+        save.zone === 'basement' ||
+        save.zone === 'second_floor'
           ? save.zone
           : 'first_floor';
 
@@ -1023,7 +1068,8 @@ export class GameEngine {
             z === 'prison' ||
             z === 'autopsy' ||
             z === 'mortuary' ||
-            z === 'basement'
+            z === 'basement' ||
+            z === 'second_floor'
         )
       );
       this.breakerState = save.breakerState ?? [false, false, false];
@@ -1065,6 +1111,9 @@ export class GameEngine {
       } else if (validZone === 'basement') {
         this.firstFloorReturnPos.set(24.0, -1.95, -15.3);
         this.firstFloorReturnYaw = Math.PI;
+      } else if (validZone === 'second_floor') {
+        this.firstFloorReturnPos.set(5.4, 1.65, 8.3);
+        this.firstFloorReturnYaw = Math.PI / 2;
       } else {
         this.firstFloorReturnPos.set(2.8, 1.65, 10.8);
         this.firstFloorReturnYaw = 0;
@@ -1246,6 +1295,16 @@ export class GameEngine {
     );
     this.currentZone = built;
     this.scene.add(built.root);
+    this.secondFloorHaunts = [];
+    this.eegGlanceTimer = 0;
+    this.ward2bGlanceTimer = 0;
+    if (zoneId === 'second_floor') {
+      built.root.traverse((obj) => {
+        if (obj.userData?.hauntSilhouette) {
+          this.secondFloorHaunts.push(obj);
+        }
+      });
+    }
 
     this.ambientLight.intensity = built.ambientIntensity;
     if (this.scene.fog instanceof THREE.FogExp2) {
@@ -1357,6 +1416,8 @@ export class GameEngine {
         item_mortuary_key: 'Collected Mortuary 01 Key — unlocks Mortuary 01 (North-East Wing).',
         item_cold_key: 'Collected Cold Storage Key — unlocks Cold Storage (Eastern Terminus).',
         item_exit_key: 'Collected Main Entrance Exit Key — return to the South Entrance doors to finish.',
+        item_elevator_key: 'Collected 2F Elevator Override Key — use the Patient Elevator panel once building power is restored.',
+        item_2f_director_key: 'Collected Director’s Suite Brass Key — unlocks Medical Director’s Office (2F Central Admin).',
       };
 
       if (item.id === 'item_heavy_torch') {
@@ -1485,21 +1546,64 @@ export class GameEngine {
       door.targetSlide = door.isOpen ? door.slideDist : 0;
       door.collider.active = !door.isOpen;
       door.interactable.subLabel = door.isOpen ? 'Close Elevator Doors' : 'Open Elevator Doors';
-      this.audio.playUiSound(door.isOpen ? 'unlock' : 'click');
+      this.audio.playUiSound(door.isOpen ? 'elevator_gate' : 'click');
       if (door.isOpen) {
-        this.showWhisper(
-          this.generatorOn || this.directorsPass
-            ? 'Patient Elevator doors slide open — upper 2nd Floor shaft is locked.'
-            : 'Pried Patient Elevator doors open — building power is out.'
-        );
+        if (this.zoneId === 'second_floor') {
+          this.showWhisper('Elevator doors slide open into Floor 2X Lobby.');
+        } else if (this.directorsPass || (this.generatorOn && this.inventoryItems.has('item_elevator_key'))) {
+          this.showWhisper('Patient Elevator doors open — Floor 2X hoist is energized.');
+        } else if (this.generatorOn) {
+          this.showWhisper('Patient Elevator doors open — Floor 2 keyswitch requires the 2F Override Key.');
+        } else {
+          this.showWhisper('Pried Patient Elevator doors open — building power is out.');
+        }
       }
       this.emitHud();
       return;
     }
 
     if (item.kind === 'elevator_panel') {
-      this.audio.playUiSound('locked');
-      this.showWhisper('Elevator hoist brake locked — 2nd Floor shaft sealed above.');
+      if (this.elevatorRide || this.zoneTransition) return;
+      if (this.zoneId === 'first_floor') {
+        if (!this.directorsPass && !this.generatorOn) {
+          this.audio.playUiSound('locked');
+          this.showWhisper('Elevator hoist offline — start the Auxiliary Diesel Generator in the East Utility Plant.');
+          return;
+        }
+        if (!this.directorsPass && !this.inventoryItems.has('item_elevator_key')) {
+          this.audio.playUiSound('locked');
+          this.showWhisper('Floor 2 keyswitch locked — find the 2F Elevator Override Key on the Utility Plant workbench.');
+          return;
+        }
+      }
+
+      // Close cab doors and begin mechanical lift transition
+      const doorId = this.zoneId === 'second_floor' ? 'sliding_elevator_door_2f' : 'sliding_elevator_door';
+      const door = this.currentZone?.slidingDoors.find((d) => d.id === doorId);
+      if (door && door.isOpen) {
+        door.isOpen = false;
+        door.targetSlide = 0;
+        door.collider.active = true;
+        door.interactable.subLabel = 'Open Elevator Doors';
+      }
+      this.hoveredInteractable = null;
+      this.audio.playUiSound('elevator_gate');
+      const targetZone: ZoneId = this.zoneId === 'second_floor' ? 'first_floor' : 'second_floor';
+      if (targetZone === 'second_floor') {
+        this.firstFloorReturnPos.set(5.4, 1.65, 8.3);
+        this.firstFloorReturnYaw = Math.PI / 2;
+      }
+      this.elevatorRide = {
+        timer: 0,
+        duration: 2.15,
+        humPlayed: false,
+        switched: false,
+        targetZone,
+        shakeY: 0,
+        shakeRoll: 0,
+      };
+      this.showWhisper(targetZone === 'second_floor' ? 'Ascending to Floor 2X...' : 'Descending to Floor 1X...');
+      this.emitHud();
       return;
     }
 
@@ -1896,6 +2000,31 @@ export class GameEngine {
       if (x >= 10.0 && z < -3.2) return 'Basement Maintenance Shop';
       return 'Sub-Level Pipe & Sump Tunnels';
     }
+    if (this.zoneId === 'second_floor') {
+      if (x >= 6.2 && x <= 8.6 && z >= 7.2 && z <= 9.4) return '2F Patient Elevator Cab';
+      if (x >= -6.2 && x <= 6.2 && z >= 5.0) return '2F Elevator Lobby & Reception';
+      if (x >= -7.5 && x <= 1.6 && z <= -9.5) return 'Medical Director’s Executive Suite';
+      if (x >= -7.5 && x <= 1.6 && z < -2.0) return 'Stenography & Typist Pool';
+      if (x > 1.6 && x <= 9.0 && z < -2.0) return 'Records & Billing Archive';
+      if (x >= 23.0 && z < -1.5) return 'EEG Examination & Restraint Bay';
+      if (x >= 23.0) return 'EEG Observation Control Room';
+      if (x > 9.0 && z < -0.5) {
+        if (x < 13.6) return 'Psychiatry · Dr. Vance’s Office';
+        if (x < 18.2) return 'Psychiatry · Dr. Kessler’s Office';
+        return 'Psychiatry · Dr. Mercer’s Office';
+      }
+      if (x > 9.0) return 'East Psychiatry Suite Corridor';
+      if (x < -25.0) return '2F Hydrotherapy Alcove';
+      if (x < -10.5 && z < -4.5) {
+        if (z <= -11.2) return 'Ward 2B Seclusion Cells (North)';
+        if (z >= -7.6 && x < -20.0) return 'Seclusion Cell 2B-4';
+        if (z >= -7.6 && x < -15.0) return 'Restraint & Linen Closet';
+        return 'Ward 2B Seclusion Corridor';
+      }
+      if (x < -10.5) return 'Ward 2A Acute Observation Bay';
+      if (x < -7.5) return 'Mental Wards Security Airlock';
+      return '2F Central Administrative Spine';
+    }
 
     if (z >= 7.2) {
       if (x < -6.2) return 'Entrance Waiting Alcove (West)';
@@ -2152,8 +2281,10 @@ export class GameEngine {
       this.camera.updateProjectionMatrix();
     }
 
-    this.camera.position.copy(this.playerPos);
-    this.camera.rotation.set(this.pitch, this.yaw, this.rollBank);
+    const shakeY = this.elevatorRide ? this.elevatorRide.shakeY : 0;
+    const shakeRoll = this.elevatorRide ? this.elevatorRide.shakeRoll : 0;
+    this.camera.position.set(this.playerPos.x, this.playerPos.y + shakeY, this.playerPos.z);
+    this.camera.rotation.set(this.pitch, this.yaw, this.rollBank + shakeRoll);
 
     this.camera.getWorldDirection(_forwardVec);
     this.camcorderSpot.position.copy(this.playerPos);
@@ -2327,6 +2458,58 @@ export class GameEngine {
       }
     }
 
+    if (this.zoneId === 'second_floor' && this.isPlaying && !this.isPaused && !this.elevatorRide) {
+      this.camera.getWorldDirection(_forwardVec);
+      for (const haunt of this.secondFloorHaunts) {
+        if (!haunt.visible) continue;
+        const hid = haunt.userData.hauntId as string | undefined;
+        const dist = haunt.position.distanceTo(this.playerPos);
+        if (hid === 'haunt_2f_eeg') {
+          const watchingThroughGlass =
+            this.playerPos.x >= 22.8 &&
+            this.playerPos.z >= -1.4 &&
+            this.playerPos.z <= 2.2 &&
+            _forwardVec.z < -0.45;
+          if (watchingThroughGlass || dist < 4.5) {
+            this.eegGlanceTimer += dt;
+            if (this.eegGlanceTimer >= 0.45 || dist < 3.4) {
+              haunt.visible = false;
+              this.manualCutTear = 0.24;
+              this.audio.playSpatialCue('whisper', haunt.position, 0.72);
+            }
+          }
+        } else if (hid === 'haunt_2f_ward2b') {
+          const inHall =
+            this.playerPos.x <= -16.2 &&
+            this.playerPos.z >= -11.4 &&
+            this.playerPos.z <= -7.4 &&
+            _forwardVec.x < -0.4;
+          if (inHall || dist < 6.8) {
+            this.ward2bGlanceTimer += dt;
+            if (this.ward2bGlanceTimer >= 0.42 || dist < 5.2) {
+              haunt.visible = false;
+              this.manualCutTear = 0.28;
+              this.audio.playSpatialCue('static_pop', haunt.position, 0.7);
+              this.audio.playSpatialCue('whisper', haunt.position, 0.68);
+            }
+          }
+        }
+      }
+
+      if (this.playerPos.x <= -13.0 && this.playerPos.z >= -12.5 && this.playerPos.z <= -6.2) {
+        this.ward2bKnockTimer -= dt;
+        if (this.ward2bKnockTimer <= 0) {
+          this.ward2bKnockTimer = 9 + Math.random() * 9;
+          const is2b4 = this.playerPos.x < -19.5;
+          this.audio.playSpatialCue(
+            'knock',
+            { x: is2b4 ? -22.5 : -17.7, y: 1.3, z: is2b4 ? -7.6 : -11.2 },
+            0.78
+          );
+        }
+      }
+    }
+
     if (zone.particles) {
       const posAttr = zone.particles.geometry.getAttribute('position') as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
@@ -2410,6 +2593,15 @@ export class GameEngine {
   }
 
   private getObjectiveWhisper(): string {
+    if (this.zoneId === 'second_floor') {
+      if (!this.inventoryItems.has('item_2f_director_key')) {
+        return 'Explore Psychiatry East & Ward 2B West, and search Dr. Mercer’s Office for the Director’s Suite Brass Key.';
+      }
+      if (!this.unlockedDoors.has('swing_2f_director_door')) {
+        return 'Return to Central Admin and unlock the Medical Director’s Executive Suite.';
+      }
+      return 'Take the 1970s Patient Elevator back down to Floor 1X whenever ready to resume your main survey.';
+    }
     if (!this.inventoryItems.has('item_opd_key')) {
       return 'Step north into Reception and collect the OPD Room Key from the desk.';
     }
@@ -2602,7 +2794,69 @@ export class GameEngine {
           }
         } else {
           this.elapsedTapeSeconds += dt;
-          if (this.zoneTransition) {
+          if (this.elevatorRide) {
+            const ride = this.elevatorRide;
+            ride.timer += dt;
+            if (!ride.humPlayed && ride.timer >= 0.25) {
+              ride.humPlayed = true;
+              this.audio.playUiSound('elevator_hum');
+            }
+            if (!this.isRawVisualsActive() && ride.timer >= 0.22 && ride.timer < 1.78) {
+              const env = Math.sin(
+                THREE.MathUtils.clamp((ride.timer - 0.22) / 1.56, 0, 1) * Math.PI
+              );
+              ride.shakeY = Math.sin(ride.timer * 32) * 0.015 * env;
+              ride.shakeRoll = Math.cos(ride.timer * 21) * 0.005 * env;
+            } else {
+              ride.shakeY = 0;
+              ride.shakeRoll = 0;
+            }
+            if (!ride.switched && ride.timer >= 1.35) {
+              ride.switched = true;
+              this.loadZone(ride.targetZone, true);
+              if (ride.targetZone === 'first_floor') {
+                this.playerPos.set(7.4, 1.65, 8.3);
+                this.yaw = Math.PI / 2;
+                this.pitch = 0;
+              }
+              this.manualCutTear = 0.26;
+              this.audio.playUiSound('elevator_chime');
+              const destDoorId =
+                ride.targetZone === 'second_floor'
+                  ? 'sliding_elevator_door_2f'
+                  : 'sliding_elevator_door';
+              const destDoor = this.currentZone?.slidingDoors.find((d) => d.id === destDoorId);
+              if (destDoor) {
+                destDoor.isOpen = true;
+                destDoor.targetSlide = destDoor.slideDist;
+                destDoor.collider.active = false;
+                destDoor.interactable.subLabel = 'Close Elevator Doors';
+              }
+              this.audio.playUiSound('elevator_gate');
+              if (ride.targetZone === 'second_floor') {
+                this.triggerChapterCard('second_floor');
+              }
+              this.cutBanner =
+                ride.targetZone === 'second_floor'
+                  ? 'FLOOR 2X // MENTAL WARDS, PSYCHIATRY & ADMIN'
+                  : 'FLOOR 1X // ENTRANCE & RECEPTION';
+              this.cutBannerTimer = 2.0;
+              this.saveCheckpoint();
+              this.emitHud();
+            }
+            if (ride.timer >= ride.duration) {
+              const arrived2f = ride.targetZone === 'second_floor';
+              this.elevatorRide = null;
+              this.showWhisper(
+                arrived2f
+                  ? 'Arrived at Floor 2X — Mental Wards, Psychiatry & Admin.'
+                  : 'Returned to Floor 1X Elevator Lobby.'
+              );
+            }
+            this.updateBatteryAndOptics(dt);
+            this.updateWorldAnimations(dt);
+            this.updateAudioBeds();
+          } else if (this.zoneTransition) {
             const tr = this.zoneTransition;
             tr.timer += dt;
             if (tr.phase === 'out' && tr.timer >= tr.durationOut) {

@@ -212,7 +212,9 @@ export const CamcorderHUD: React.FC<CamcorderHUDProps> = ({
                               ? 'ST. LUKE’S · MORTUARY'
                               : hud.zone === 'basement'
                                 ? 'ST. LUKE’S · BASEMENT'
-                                : 'ST. LUKE’S · 1X'}
+                                : hud.zone === 'second_floor'
+                                  ? 'ST. LUKE’S · 2F'
+                                  : 'ST. LUKE’S · 1X'}
                   </span>{' '}
                   · {hud.areaLabel} · {DIFFICULTY_CONFIG[hud.difficulty].label.toUpperCase()}
                 </div>

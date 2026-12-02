@@ -1,4 +1,12 @@
-export type ZoneId = 'first_floor' | 'ward_01' | 'ward_02' | 'prison' | 'basement' | 'autopsy' | 'mortuary';
+export type ZoneId =
+  | 'first_floor'
+  | 'second_floor'
+  | 'ward_01'
+  | 'ward_02'
+  | 'prison'
+  | 'basement'
+  | 'autopsy'
+  | 'mortuary';
 
 export type FloorSurface = 'gravel' | 'wood' | 'tile' | 'water' | 'concrete';
 
